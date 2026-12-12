@@ -6,6 +6,19 @@
 
 ## 先在本地验收
 
+### VS Code
+
+用 VS Code 直接打开 `personal-nutrition-agent` 文件夹，安装 Microsoft 的 Python 和 Python Debugger 扩展。项目使用 Python 3.10 或更高版本的标准库。首次在新的 Linux 环境中检出时，在仓库根目录执行下列命令。
+
+```bash
+python3 -m venv .venv
+cp -n r01/samples/pilot.template.json r01/samples/pilot.json
+```
+
+工作区默认使用 `.venv/bin/python`。左侧「测试」面板可以运行所有离线测试。打开「运行和调试」，选择「R-01 · 本地样本预检」或「R-01 · 全部离线测试」后按 F5。两项配置都在本地执行。
+
+### 终端
+
 在项目根目录使用 Python 3.10 及以上版本。以下命令均只使用标准库，第一条可在没有样本和密钥时运行。
 
 ```bash
