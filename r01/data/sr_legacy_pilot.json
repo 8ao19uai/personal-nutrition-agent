@@ -1,0 +1,267 @@
+{
+  "origin": "USDA FoodData Central SR Legacy, April 2018 (CC0)",
+  "origin_url": "https://fdc.nal.usda.gov/download-datasets/",
+  "retrieved_from": "https://raw.githubusercontent.com/DavidArthur2/food-nutrition-dataset/main/foods.csv",
+  "retrieved_csv_sha256": "d68d3a4ce555989364ddeee2e4a6a6ff0b13471bdb3c0a94577f6967f1ac0367",
+  "foods": [
+    {
+      "fdc_id": "168932",
+      "description": "Rice, white, short-grain, cooked, unenriched",
+      "source_url": "https://fdc.nal.usda.gov/food-details/168932/nutrients",
+      "state": "cooked",
+      "aliases": [
+        "白米饭",
+        "熟白米饭",
+        "米饭",
+        "蒸白米饭",
+        "熟白米",
+        "短粒白米饭"
+      ],
+      "per_100g": {
+        "kcal": 130.0,
+        "protein_g": 2.36,
+        "fat_g": 0.19,
+        "carbs_g": 28.73
+      }
+    },
+    {
+      "fdc_id": "168878",
+      "description": "Rice, white, long-grain, regular, enriched, cooked",
+      "source_url": "https://fdc.nal.usda.gov/food-details/168878/nutrients",
+      "state": "cooked",
+      "aliases": [
+        "长粒白米饭",
+        "熟长粒白米饭"
+      ],
+      "per_100g": {
+        "kcal": 130.0,
+        "protein_g": 2.69,
+        "fat_g": 0.28,
+        "carbs_g": 28.17
+      }
+    },
+    {
+      "fdc_id": "168877",
+      "description": "Rice, white, long-grain, regular, raw, enriched",
+      "source_url": "https://fdc.nal.usda.gov/food-details/168877/nutrients",
+      "state": "raw",
+      "aliases": [
+        "生大米",
+        "生白米",
+        "大米",
+        "白米",
+        "长粒白米"
+      ],
+      "per_100g": {
+        "kcal": 365.0,
+        "protein_g": 7.13,
+        "fat_g": 0.66,
+        "carbs_g": 79.95
+      }
+    },
+    {
+      "fdc_id": "171284",
+      "description": "Yogurt, plain, whole milk",
+      "source_url": "https://fdc.nal.usda.gov/food-details/171284/nutrients",
+      "state": "as_is",
+      "aliases": [
+        "全脂原味酸奶",
+        "全脂酸奶",
+        "原味全脂酸奶",
+        "全脂无糖酸奶"
+      ],
+      "per_100g": {
+        "kcal": 61.0,
+        "protein_g": 3.47,
+        "fat_g": 3.25,
+        "carbs_g": 4.66
+      }
+    },
+    {
+      "fdc_id": "170886",
+      "description": "Yogurt, plain, low fat",
+      "source_url": "https://fdc.nal.usda.gov/food-details/170886/nutrients",
+      "state": "as_is",
+      "aliases": [
+        "低脂原味酸奶",
+        "低脂酸奶",
+        "原味低脂酸奶"
+      ],
+      "per_100g": {
+        "kcal": 63.0,
+        "protein_g": 5.25,
+        "fat_g": 1.55,
+        "carbs_g": 7.04
+      }
+    },
+    {
+      "fdc_id": "171304",
+      "description": "Yogurt, Greek, plain, whole milk",
+      "source_url": "https://fdc.nal.usda.gov/food-details/171304/nutrients",
+      "state": "as_is",
+      "aliases": [
+        "全脂希腊酸奶",
+        "全脂原味希腊酸奶"
+      ],
+      "per_100g": {
+        "kcal": 97.0,
+        "protein_g": 9.0,
+        "fat_g": 5.0,
+        "carbs_g": 3.98
+      }
+    },
+    {
+      "fdc_id": "173424",
+      "description": "Egg, whole, cooked, hard-boiled",
+      "source_url": "https://fdc.nal.usda.gov/food-details/173424/nutrients",
+      "state": "cooked",
+      "aliases": [
+        "水煮蛋",
+        "水煮鸡蛋",
+        "煮鸡蛋",
+        "白煮蛋",
+        "白煮鸡蛋"
+      ],
+      "per_100g": {
+        "kcal": 155.0,
+        "protein_g": 12.58,
+        "fat_g": 10.61,
+        "carbs_g": 1.12
+      }
+    },
+    {
+      "fdc_id": "171287",
+      "description": "Egg, whole, raw, fresh",
+      "source_url": "https://fdc.nal.usda.gov/food-details/171287/nutrients",
+      "state": "raw",
+      "aliases": [
+        "鸡蛋",
+        "生鸡蛋",
+        "全蛋"
+      ],
+      "per_100g": {
+        "kcal": 143.0,
+        "protein_g": 12.56,
+        "fat_g": 9.51,
+        "carbs_g": 0.72
+      }
+    },
+    {
+      "fdc_id": "170457",
+      "description": "Tomatoes, red, ripe, raw, year round average",
+      "source_url": "https://fdc.nal.usda.gov/food-details/170457/nutrients",
+      "state": "raw",
+      "aliases": [
+        "番茄",
+        "西红柿",
+        "生番茄",
+        "生西红柿"
+      ],
+      "per_100g": {
+        "kcal": 18.0,
+        "protein_g": 0.88,
+        "fat_g": 0.2,
+        "carbs_g": 3.89
+      }
+    },
+    {
+      "fdc_id": "171477",
+      "description": "Chicken, broilers or fryers, breast, meat only, cooked, roasted",
+      "source_url": "https://fdc.nal.usda.gov/food-details/171477/nutrients",
+      "state": "cooked",
+      "aliases": [
+        "烤鸡胸肉",
+        "烤鸡胸",
+        "烤去皮鸡胸肉"
+      ],
+      "per_100g": {
+        "kcal": 165.0,
+        "protein_g": 31.02,
+        "fat_g": 3.57,
+        "carbs_g": 0.0
+      }
+    },
+    {
+      "fdc_id": "169967",
+      "description": "Broccoli, cooked, boiled, drained, without salt",
+      "source_url": "https://fdc.nal.usda.gov/food-details/169967/nutrients",
+      "state": "cooked",
+      "aliases": [
+        "煮西兰花",
+        "水煮西兰花",
+        "水煮花椰菜",
+        "焯水西兰花"
+      ],
+      "per_100g": {
+        "kcal": 35.0,
+        "protein_g": 2.38,
+        "fat_g": 0.41,
+        "carbs_g": 7.18
+      }
+    },
+    {
+      "fdc_id": "170379",
+      "description": "Broccoli, raw",
+      "source_url": "https://fdc.nal.usda.gov/food-details/170379/nutrients",
+      "state": "raw",
+      "aliases": [
+        "西兰花",
+        "生西兰花"
+      ],
+      "per_100g": {
+        "kcal": 34.0,
+        "protein_g": 2.82,
+        "fat_g": 0.37,
+        "carbs_g": 6.64
+      }
+    },
+    {
+      "fdc_id": "172336",
+      "description": "Oil, canola",
+      "source_url": "https://fdc.nal.usda.gov/food-details/172336/nutrients",
+      "state": "as_is",
+      "aliases": [
+        "菜籽油",
+        "芥花油",
+        "低芥酸菜籽油"
+      ],
+      "per_100g": {
+        "kcal": 884.0,
+        "protein_g": 0.0,
+        "fat_g": 100.0,
+        "carbs_g": 0.0
+      }
+    },
+    {
+      "fdc_id": "171411",
+      "description": "Oil, soybean, salad or cooking",
+      "source_url": "https://fdc.nal.usda.gov/food-details/171411/nutrients",
+      "state": "as_is",
+      "aliases": [
+        "大豆油",
+        "豆油"
+      ],
+      "per_100g": {
+        "kcal": 884.0,
+        "protein_g": 0.0,
+        "fat_g": 100.0,
+        "carbs_g": 0.0
+      }
+    },
+    {
+      "fdc_id": "171413",
+      "description": "Oil, olive, salad or cooking",
+      "source_url": "https://fdc.nal.usda.gov/food-details/171413/nutrients",
+      "state": "as_is",
+      "aliases": [
+        "橄榄油"
+      ],
+      "per_100g": {
+        "kcal": 884.0,
+        "protein_g": 0.0,
+        "fat_g": 100.0,
+        "carbs_g": 0.0
+      }
+    }
+  ]
+}

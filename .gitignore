@@ -1,0 +1,8 @@
+__pycache__/
+/r01/.env
+/r01/results/
+/r01/samples/pilot.json
+/r01/samples/photos/*
+/r01/samples/evidence/*
+!/r01/samples/photos/.gitkeep
+!/r01/samples/evidence/.gitkeep

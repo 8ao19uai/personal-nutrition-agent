@@ -1,0 +1,56 @@
+[
+  {
+    "id": "01",
+    "kind": "single",
+    "image": "01.jpg",
+    "caption": "一份白米饭",
+    "measured_g": null,
+    "recipe": [
+      {"name": "白米饭", "state": "cooked", "grams": null}
+    ],
+    "notes": ""
+  },
+  {
+    "id": "02",
+    "kind": "single",
+    "image": "02.jpg",
+    "caption": "一份全脂原味酸奶",
+    "measured_g": null,
+    "label": {
+      "file": "02-label.jpg",
+      "energy_kj": null,
+      "kcal": null,
+      "protein_g": null,
+      "fat_g": null,
+      "carbs_g": null
+    },
+    "notes": ""
+  },
+  {
+    "id": "03",
+    "kind": "mixed",
+    "image": "03.jpg",
+    "caption": "一份番茄和水煮鸡蛋",
+    "measured_g": null,
+    "recipe": [
+      {"name": "番茄", "state": "raw", "grams": null},
+      {"name": "水煮鸡蛋", "state": "cooked", "grams": null},
+      {"name": "菜籽油", "state": "as_is", "grams": null}
+    ],
+    "notes": ""
+  },
+  {
+    "id": "04",
+    "kind": "mixed",
+    "image": "04.jpg",
+    "caption": "一份白米饭、烤鸡胸肉和水煮西兰花",
+    "measured_g": null,
+    "recipe": [
+      {"name": "白米饭", "state": "cooked", "grams": null},
+      {"name": "烤鸡胸肉", "state": "cooked", "grams": null},
+      {"name": "水煮西兰花", "state": "cooked", "grams": null},
+      {"name": "菜籽油", "state": "as_is", "grams": null}
+    ],
+    "notes": ""
+  }
+]
