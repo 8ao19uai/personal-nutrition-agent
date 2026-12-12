@@ -2,11 +2,19 @@
 
 import math
 
-from .food_lookup import find_food
+from .food_lookup import match_food
 
 
 NUTRIENTS = ("kcal", "protein_g", "fat_g", "carbs_g")
 STATES = ("raw", "cooked", "as_is")
+MISSING_REASONS = {
+    "needs_detail": "需要补充做法、状态或品种",
+    "ambiguous": "存在多个符合条件的条目",
+    "state_mismatch": "名称与生熟状态不符或缺少该做法",
+    "not_in_table": "本地表未覆盖该名称或别名",
+    "unknown_grams": "克数未知",
+    "unresolved": "模型报告了未能拆解的成分",
+}
 
 
 def number(value, field, *, positive=False):
@@ -45,13 +53,19 @@ def calculate_recipe(ingredients, foods, unknowns=()):
         raise ValueError("食材需要填写为列表")
 
     matched = []
-    missing = [{"name": name, "reason": "食材或份量无法确认"} for name in unknowns]
+    missing = [
+        {"name": name, "code": "unresolved", "reason": MISSING_REASONS["unresolved"]}
+        for name in unknowns
+    ]
+    weights = []
     for item in ingredients:
         if not isinstance(item, dict):
             raise ValueError("每项食材需要名称、状态和克数")
         name, state, grams = item.get("name"), item.get("state"), item.get("grams")
         if not isinstance(name, str) or not name.strip():
             raise ValueError("食材名称不能为空")
+        if item.get("unit", "g") not in ("g", "克"):
+            raise ValueError(f"{name} 需先换算为克")
         if state not in (*STATES, "unknown"):
             raise ValueError(f"{name} 的状态应为 raw、cooked、as_is 或 unknown")
         if grams is not None:
@@ -59,15 +73,23 @@ def calculate_recipe(ingredients, foods, unknowns=()):
         bounds = item.get("grams_range")
         if bounds is not None:
             bounds = interval(bounds, number(grams, f"{name}的克数"), f"{name}的克数范围")
-        if grams == 0:
+        # 明确没加油可以忽略。点估计为 0、上限为正的油仍会影响上限。
+        if grams == 0 and (bounds is None or bounds[1] == 0):
             continue
-        food = find_food(foods, name, state)
+        weights.append(grams)
+        food, code = match_food(foods, name, state)
         if grams is None or food is None:
-            reason = "克数未知" if grams is None else "成分表无唯一匹配"
-            missing.append({"name": name, "state": state, "reason": reason})
+            if grams is None:
+                code = "unknown_grams"
+            missing.append({
+                "name": name, "state": state, "grams": grams,
+                "code": code, "reason": MISSING_REASONS[code],
+            })
             continue
         matched.append({
             "name": name,
+            "match": code,
+            "assumption": food.get("assumption") if code == "approximate" else None,
             "state": state,
             "grams": grams,
             "grams_range": bounds,
@@ -84,7 +106,10 @@ def calculate_recipe(ingredients, foods, unknowns=()):
         subtotal = {
             key: math.fsum(item["nutrition"][key] for item in matched) for key in NUTRIENTS
         }
-    complete = bool(matched) and not missing
+    total_g = None
+    if weights and None not in weights and not unknowns:
+        total_g = math.fsum(weights)
+    complete = bool(total_g) and not missing
     if complete and all(item["grams_range"] is not None for item in matched):
         # 同时取各食材的低端和高端，给出在当前食材假设下的情景范围。
         ranges = {
@@ -98,6 +123,7 @@ def calculate_recipe(ingredients, foods, unknowns=()):
             for key in NUTRIENTS
         }
     return {
+        "ingredient_total_g": total_g,
         "nutrition": subtotal if complete else None,
         "ranges": ranges,
         "matched_subtotal": subtotal,

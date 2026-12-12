@@ -31,11 +31,13 @@ PROMPTS = {
         COMMON_PROMPT
         + '字段为 portion_g（整份估算克重，可为 null）、assumptions（字符串数组）、'
         'ingredients（数组，每项含 name、state、grams、grams_range）。'
-        'name 使用中文常用名，保留辨认出的做法，例如水煮鸡蛋、烤鸡胸肉。'
+        'name 使用中文常用名，保留有依据的做法与品种。按装盘可食状态估计各项，'
+        '使各项克数合计与整份估重一致，不重复计入配料。'
         'state 选 raw（生）、cooked（熟）、as_is（成品或油）、unknown（状态不明）。'
         'grams 为该食材的估计克重，grams_range 为 [下限, 上限]。'
-        '无法估计的克数或范围写 null。uncertain_ingredients 是字符串数组，记录未能拆解、'
-        '但可能显著影响结果的成分，例如可能有用油但无法判断。无需计算营养值。'
+        '无法估计的克数或范围写 null。若点估计为零但上限为正，保留该范围。'
+        'uncertain_ingredients 是字符串数组，只列出未纳入 ingredients 且可能显著影响结果的成分。'
+        '无需计算营养值。'
     ),
 }
 

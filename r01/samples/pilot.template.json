@@ -18,6 +18,7 @@
     "measured_g": null,
     "label": {
       "file": "02-label.jpg",
+      "basis": "100g",
       "energy_kj": null,
       "kcal": null,
       "protein_g": null,
@@ -30,7 +31,7 @@
     "id": "03",
     "kind": "mixed",
     "image": "03.jpg",
-    "caption": "一份番茄和水煮鸡蛋",
+    "caption": "一份番茄鸡蛋",
     "measured_g": null,
     "recipe": [
       {"name": "番茄", "state": "raw", "grams": null},
@@ -43,7 +44,7 @@
     "id": "04",
     "kind": "mixed",
     "image": "04.jpg",
-    "caption": "一份白米饭、烤鸡胸肉和水煮西兰花",
+    "caption": "一份鸡肉饭",
     "measured_g": null,
     "recipe": [
       {"name": "白米饭", "state": "cooked", "grams": null},
