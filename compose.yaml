@@ -1,0 +1,36 @@
+# 默认仅启动内网应用。公开站点必须显式叠加 compose.https.yaml。
+name: yican
+services:
+  app:
+    image: yican-demo:${RELEASE:-local}
+    pull_policy: never
+    build: .
+    restart: unless-stopped
+    read_only: true
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1200m
+    pids_limit: 128
+    tmpfs:
+      - /tmp:size=128m,mode=1777,nosuid,nodev
+    environment:
+      MEAL_MODE: demo
+      DEMO_DAILY_LIMIT: "${DEMO_DAILY_LIMIT:-100}"
+      DEMO_MONTHLY_LIMIT: "${DEMO_MONTHLY_LIMIT:-2000}"
+    volumes:
+      - quota:/app/.demo-data
+      - type: bind
+        source: ${MEAL_SECRETS_DIR:-./deploy/secrets}
+        target: /app/deploy/secrets
+        read_only: true
+        bind:
+          create_host_path: false
+    logging:
+      driver: local
+      options:
+        max-size: 3m
+        max-file: "2"
+volumes:
+  quota:
+    name: yican_quota

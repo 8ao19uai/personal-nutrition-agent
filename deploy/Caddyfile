@@ -1,0 +1,63 @@
+{
+	admin off
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 60s
+		}
+	}
+	log default {
+		exclude http.log.access http.log.error
+	}
+}
+
+{$SITE_DOMAIN} {
+	request_body {
+		max_size 11MiB
+	}
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		Permissions-Policy "geolocation=(), microphone=()"
+	}
+
+	# 只让浏览器长期缓存 Streamlit 自带的带版本号资源。新版的文件名会变。
+	@assets {
+		method GET HEAD
+		path_regexp asset ^/static/(js|css|media)/[a-zA-Z0-9_.-]+[.][a-zA-Z0-9_-]{8}[.](js|css|png|gif|svg)$
+	}
+	encode @assets zstd gzip
+	header @assets {
+		# 未知路径可能返回首页 HTML，不能把它当成静态文件存一年。
+		match {
+			status 200
+			header Content-Type text/javascript*
+			header Content-Type application/javascript*
+			header Content-Type text/css*
+			header Content-Type image/*
+		}
+		Cache-Control "public, max-age=31536000, immutable"
+	}
+	# 线上容器把 WOFF2 字体标成通用二进制文件。只在字体路径接受这种类型。
+	@fonts {
+		method GET HEAD
+		path_regexp font ^/static/media/[a-zA-Z0-9_.-]+[.][a-zA-Z0-9_-]{8}[.]woff2$
+	}
+	header @fonts {
+		match {
+			status 200
+			header Content-Type application/octet-stream
+			header Content-Type font/woff2
+		}
+		Content-Type font/woff2
+		Cache-Control "public, max-age=31536000, immutable"
+	}
+	reverse_proxy app:8501 {
+		# 默认禁止存储。只有上方通过路径、响应状态和类型检查的文件能覆盖此值。
+		header_down Cache-Control "private, no-store"
+		header_up X-Meal-Origin {remote_host}
+		header_up -X-Real-IP
+	}
+}

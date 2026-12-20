@@ -1,0 +1,5 @@
+langchain==1.6.0
+langchain-openai==1.8.9
+streamlit==1.68.0
+pydantic==2.14.4
+pillow==13.0.0

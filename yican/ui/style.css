@@ -1,0 +1,91 @@
+[data-testid="stHeader"] {display:none}
+[data-testid="stMainBlockContainer"] {max-width:1120px;padding:2.7rem 2.2rem 4rem}
+[data-testid="stVerticalBlockBorderWrapper"] {border-color:#dfe5dc}
+[data-testid="stForm"], .st-key-composer, .st-key-diary {
+  background:#fff; border:1px solid #e1e7df; border-radius:21px; padding:1.35rem;
+  box-shadow:0 5px 20px #1e433204}
+.st-key-composer [data-testid="stForm"],.st-key-diary [data-testid="stForm"] {
+  border:none; padding:0; box-shadow:none}
+.brand {display:flex;gap:12px;align-items:center;font-weight:850;font-size:26px;letter-spacing:1px;height:46px}
+.brand i {position:relative;width:42px;height:42px;background:#14634f;border-radius:14px}
+.brand i:after,.brand i:before {content:"";position:absolute}
+.brand i:after {width:26px;height:13px;bottom:7px;left:8px;border-radius:2px 2px 16px 16px;background:#fff4d7}
+.brand i:before {width:12px;height:10px;right:9px;top:8px;background:#bbdf86;border-radius:12px 1px;box-shadow:-12px 1px 0 -1px #ffb96c}
+.brand span {font-size:14px;font-weight:500;color:#64786e;border-left:1px solid #ccd6cf;padding-left:14px;margin-left:3px;letter-spacing:2px}
+h1,h2,h3 {letter-spacing:-.02em}
+[data-testid="stFileUploaderDropzone"] {border:1px dashed #8fafa3;background:#f3f8f4;padding:1.3rem .95rem}
+[data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"] {min-height:46px;font-weight:650}
+[data-testid="stWidgetLabel"] p {font-weight:560}
+.hero {position:relative;isolation:isolate;overflow:hidden;color:#fff;padding:24px 25px;border-radius:21px;
+  background:linear-gradient(115deg,#104c41,#1c6956)}
+.hero:after,.hero:before {content:"";width:180px;height:180px;position:absolute;right:-80px;bottom:-77px;
+  border:1.3px solid #ffffff28;z-index:-1;border-radius:50%;box-shadow:0 0 0 18px #ffffff09,0 0 0 36px #ffffff06}
+.hero:before {right:-110px;bottom:-44px}
+.eyebrow {font-size:16px;display:flex;justify-content:space-between;align-items:center;color:#edfff1}
+.eyebrow span {color:#e0f6e7;font-size:13px;background:#ffffff18;padding:4px 11px;border-radius:24px}
+.energy {font-weight:720;font-size:42px;line-height:1.3;letter-spacing:-1px;margin:14px 0}
+.energy small {font-size:15px;font-weight:400;color:#daebdf;letter-spacing:0}
+.hint {font-size:13px;color:#d4eadf;margin-top:10px}
+.track {border-radius:6px;background:#ffffff29;overflow:hidden;height:7px}
+.track i {display:block;background:#c7ed95;height:100%;border-radius:6px}
+.macros {display:grid;gap:14px;padding:3px 5px;margin:0}
+.macro,.notes {font-size:14px;color:#4d625b}
+.macro span {float:right;font-variant-numeric:tabular-nums}
+.macro strong {color:#123b30}
+.macro .track {margin-top:7px;background:#dfe7df;height:5px}
+.nut {width:100%;font-size:14px;border-collapse:collapse}
+.nut td,.nut th {padding:9px;text-align:right;border:0;border-bottom:1px solid #e5ebe5}
+.nut td:first-child,.nut th:first-child {text-align:left}
+.nut th {background:#eff5ee;font-weight:500}
+.notes {line-height:1.7;margin:0;padding-left:1.25rem;overflow-wrap:anywhere}
+@media(max-width:750px){[data-testid="stMainBlockContainer"]{padding:2.8rem 1rem}.st-key-composer,.st-key-diary {padding:1rem}}
+
+/* 访客入口，插图和说明均由站点本地提供。 */
+.brand em {font-size:12px;letter-spacing:1px;color:#246449;background:#e2eed9;
+  font-weight:600;font-style:normal;border-radius:20px;padding:5px 10px;white-space:nowrap}
+.welcome {display:flex;align-items:center;justify-content:space-between;position:relative;
+  background:linear-gradient(105deg,#f1f4dd,#e4f1dd 68%,#d9eddb);border:1px solid #dfe9d4;
+  border-radius:22px;overflow:hidden;min-height:160px}
+.welcome-copy {padding:22px 0 22px 30px;z-index:1}
+.welcome-copy strong {font-weight:760;color:#104e40;font-size:26px;letter-spacing:.02em}
+.welcome-copy p {color:#446657;font-size:14px;line-height:1.65;margin:7px 0 15px;max-width:42em}
+.welcome .plate {width:27%;aspect-ratio:282 / 172;background-size:contain;background-repeat:no-repeat;max-height:175px;align-self:center;margin-right:3%;flex-shrink:0}
+.how {display:flex;align-items:center;gap:7px;color:#225340;font-size:13px;font-weight:580}
+.how b {font-size:12px;color:white;background:#247557;border-radius:50%;width:21px;height:21px;
+  display:inline-grid;place-items:center}
+.how i {color:#789581;font-weight:400;margin:0 6px;font-style:normal}
+[data-testid="stMainBlockContainer"]:has(.brand em) {padding-top:1.65rem}
+[data-testid="stMainBlockContainer"]:has(.brand em) h3 {font-size:1.38rem;padding-top:0}
+[data-testid="stMainBlockContainer"]:has(.brand em) [data-testid="stCaptionContainer"] p {color:#526e61;line-height:1.55}
+[class*="st-key-local-"] button, [class*="st-key-ai-"] button {background:#f0f7eb;
+  border:1px solid #c1dac4;border-radius:13px;color:#13573f;font-weight:620;min-height:44px}
+[class*="st-key-local-"] button:hover,[class*="st-key-ai-"] button:hover {background:#deefde;border-color:#347858}
+@media(max-width:750px) {
+  [data-testid="stMainBlockContainer"]:has(.brand em) {padding:1rem .85rem 2rem}
+  .welcome-copy {padding:17px 15px}
+  .welcome-copy strong {font-size:20px}
+  .welcome-copy p {width:69%;font-size:13px;line-height:1.48}
+  .welcome .plate {position:absolute;right:-13px;top:40px;width:37%;margin:0}
+  .how {gap:5px;font-size:12px}
+  .how b {width:17px;height:17px;font-size:11px}
+  .how i {margin:0}
+  .nut td,.nut th {padding:8px 4px;font-size:13px;overflow-wrap:anywhere}
+  .nut {table-layout:fixed}
+  .nut th:first-child {width:21%}
+  .brand {height:38px;font-size:23px;gap:9px}
+  .brand span {font-size:13px;padding-left:10px}
+  .brand i {transform:scale(.88)}
+  .brand em {margin-left:auto}
+  .energy {font-size:34px;overflow-wrap:anywhere}
+  [data-testid="stMainBlockContainer"]:has(.brand em) button p {font-size:14px}
+}
+@media(max-width:365px) {
+  .welcome-copy p {width:100%}
+  .welcome .plate {display:none}
+  .how {gap:3px}
+  [data-testid="stMainBlockContainer"]:has(.brand em) button p {font-size:12px}
+}
+
+[data-testid="stMainBlockContainer"]:has(.brand em) [data-testid="stCaptionContainer"],
+[data-testid="stMainBlockContainer"]:has(.brand em) [data-testid="stCaptionContainer"] p {opacity:1;color:#526e61}
+.st-key-composer hr {margin:.5rem 0}

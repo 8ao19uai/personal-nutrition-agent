@@ -1,0 +1,23 @@
+__pycache__/
+/.venv/
+.env
+.env.*
+!/.env.example
+# 本机可能保留实验样本、旧配置和未提交的模板，不纳入正式仓库
+/r01/
+/.venv-m1/
+/.local/
+# 公网演示的凭据与独立运行数据不得进 Git
+.streamlit/secrets.toml
+/deploy/secrets/
+/.demo-data/
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
+*.pem
+*.key
+/.dist/
