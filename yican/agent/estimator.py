@@ -20,13 +20,13 @@ def _chat(key, url):
 
 
 def estimate(caption, photo=None, *, weight=None, question="", selected="", answer_text="", model=None,
-             visitor=None, origin=None):
+             visitor=None, origin=None, reference="", tool_text=None):
     if not (caption.strip() or photo):
         raise InputError("请上传照片或写下这餐吃了什么。")
     if visitor is not None:
         try:
             with quota.model_access(visitor, origin) as key, tracing_context(enabled=False):
-                return _infer(caption, photo, weight, question, selected, answer_text, _chat(key, BASE_URL))
+                return _infer(caption, photo, weight, question, selected, answer_text, _chat(key, BASE_URL), "", None)
         except quota.Unavailable as exc:
             raise InputError(f"{exc} 仍可使用精细记录。") from None
         except InputError:
@@ -42,16 +42,20 @@ def estimate(caption, photo=None, *, weight=None, question="", selected="", answ
         if not key:
             raise InputError("未配置百炼密钥。可先使用精细记录，或在项目根目录 .env 中配置 DASHSCOPE_API_KEY。")
         model = _chat(key, url)
-    return _infer(caption, photo, weight, question, selected, answer_text, model)
+    return _infer(caption, photo, weight, question, selected, answer_text, model, reference, tool_text)
 
 
-def _infer(caption, photo, weight, question, selected, answer_text, model):
+def _infer(caption, photo, weight, question, selected, answer_text, model, reference, tool_text):
     reply = "，".join(part for part in (selected, answer_text) if part)
     content = build_content(caption, photo, weight, question, reply)
+    if reference:
+        # 参考摘要不进入工具开放判断。档口和凭据编号不传给供应商。
+        content[-1]["text"] += ("\n历史参考，非本次称重。仅用于直接估算，不能作为调用工具的参数。"
+                                "本次描述、回答、实称优先，比例不能重复折算。\n" + reference)
     try:
         # 两个工具均为只读，return_direct 让结果原样返回，无需模型重写数值。
         # 追问中举例的克数来自模型，不能充当用户提供的配方或标签证据。
-        tools = available_tools(caption + " " + answer_text)
+        tools = available_tools((caption if tool_text is None else tool_text) + " " + answer_text)
         agent = create_agent(model, tools=tools, system_prompt=SYSTEM,
                              middleware=[ModelCallLimitMiddleware(run_limit=1, exit_behavior="error")])
         messages = agent.invoke({"messages": [{"role": "user", "content": content}]},

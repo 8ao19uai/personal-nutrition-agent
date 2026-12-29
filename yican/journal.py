@@ -33,10 +33,14 @@ class Journal:
 
     def save(self, draft_id, day, slot, meal: Meal):
         with self.connect() as db:
-            result = db.execute(
-                "INSERT INTO meals(id,day,slot,data) VALUES(?,?,?,?) ON CONFLICT(id) DO NOTHING",
-                (draft_id, day.isoformat(), slot, meal.model_dump_json()))
-            return result.rowcount == 1
+            return self.insert(db, draft_id, day, slot, meal)
+
+    @staticmethod
+    def insert(db, draft_id, day, slot, meal):
+        result = db.execute(
+            "INSERT INTO meals(id,day,slot,data) VALUES(?,?,?,?) ON CONFLICT(id) DO NOTHING",
+            (draft_id, day.isoformat(), slot, meal.model_dump_json()))
+        return result.rowcount == 1
 
     def entries(self, day):
         with self.connect() as db:

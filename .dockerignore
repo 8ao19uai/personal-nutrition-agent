@@ -15,6 +15,12 @@
 !yican/examples.py
 !yican/quota.py
 !yican/journal.py
+!yican/memory.py
+!yican/discovery.py
+!yican/recall.py
+!yican/ui/library.py
+!yican/ui/discovery.py
+!yican/workflow.py
 !yican/meals/__init__.py
 !yican/meals/models.py
 !yican/meals/calculations.py

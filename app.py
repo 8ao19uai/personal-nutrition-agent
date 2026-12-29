@@ -1,4 +1,5 @@
 """一餐入口。Streamlit 每次交互会重跑页面，网络请求和写入只在提交事件中执行。"""
+import sqlite3
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -22,6 +23,8 @@ try:
 except ValueError as exc:
     st.error(str(exc))
     st.stop()
+book = None
+rows = []
 if demo:
     db, expired = open_guest(state)
     if expired:
@@ -29,6 +32,14 @@ if demo:
         st.rerun()
 else:
     db = Journal()
+    from yican.memory import FoodBook
+    from yican.ui.library import library, confirm_calibration
+    try:
+        book = FoodBook(db)
+        rows = book.dishes()
+    except (sqlite3.Error, ValidationError):
+        book = None
+        st.warning("个人库暂不可用，可继续无记忆记录。")
 now = datetime.now(ZoneInfo("Asia/Shanghai"))
 today = now.date()
 slots = ["早餐", "午餐", "晚餐", "加餐"]
@@ -48,7 +59,8 @@ with a:
     brand(demo)
 
 # 一次重跑内日期、导航和草稿分支共用同一判断，避免确认时改变原草稿日期或页面。
-has_draft = "draft" in state
+pending = not demo and "pending_fact" in state
+has_draft = "draft" in state or pending
 state.setdefault("selected_day", today)
 if "move_to" in state:
     state.selected_day = state.pop("move_to")
@@ -65,7 +77,7 @@ if demo:
     st.caption("临时日记 · 刷新可能重置，闲置两小时后再操作将清空。营养结果仅供参考，不提供医学诊断。")
 if "notice" in state:
     st.success(state.pop("notice"))
-view = st.segmented_control("功能", ["普通记录", "精细记录", "历史记录", "每日目标"],
+view = st.segmented_control("功能", ["普通记录", "精细记录", "历史记录", "每日目标"] + (["个人食物库"] if book else []),
                             default="普通记录", required=True, width="stretch",
                             disabled=has_draft, label_visibility="collapsed", key="view")
 if view != "历史记录":
@@ -75,8 +87,12 @@ if view != "每日目标":
 left, right = st.columns([1.45, 1], gap="large")
 with left, st.container(key="composer"):
     try:
-        if has_draft:
-            review(state.draft, db, demo=demo, request_estimate=request_estimate)
+        if pending:
+            confirm_calibration(book, state.pending_fact)
+        elif has_draft:
+            review(state.draft, db, demo=demo, request_estimate=request_estimate, book=book)
+        elif not demo and view == "个人食物库":
+            library(book, today)
         elif view == "每日目标":
             targets(db, day, goals, start, following)
         elif view == "历史记录":
@@ -86,7 +102,9 @@ with left, st.container(key="composer"):
             if view == "精细记录":
                 fine(day, slot, demo=demo)
             else:
-                ordinary(day, slot, demo=demo, request_estimate=request_estimate)
+                ordinary(day, slot, demo=demo, request_estimate=request_estimate, book=book, rows=rows)
+    except sqlite3.Error:
+        st.error("数据库操作失败，请稍后重试。")
     except InputError as exc:
         st.error(str(exc))
     except (ValidationError, ValueError):

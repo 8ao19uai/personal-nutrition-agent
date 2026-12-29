@@ -1,0 +1,37 @@
+{
+  "synthetic": true,
+  "calibration": [
+    {
+      "code": "dish01",
+      "dish": {
+        "name": "替换为菜名",
+        "place": "替换为档口代号",
+        "spec": "替换为规格",
+        "method": "替换为做法",
+        "aliases": []
+      },
+      "facts": [
+        {"field":"米饭熟重","value":200,"day":"2026-01-01","origin":"替换为唯一秤单编号"}
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "code": "test01",
+      "day": "2026-01-02",
+      "caption": "替换为实际描述，不含评分答案",
+      "query": {"name":"替换为菜名","place":"替换为档口代号","spec":"替换为规格","method":"替换为做法"},
+      "weight": null,
+      "choose": null,
+      "truth": {
+        "expected": "dish01",
+        "portion_g": null,
+        "kcal": null,
+        "protein_g": null,
+        "fat_g": null,
+        "carbs_g": null,
+        "basis": "替换为真实参考来源，未知数值留 null"
+      }
+    }
+  ]
+}

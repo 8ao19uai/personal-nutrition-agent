@@ -51,9 +51,24 @@ chmod 600 .env
 
 请勿提交密钥、日记或私人照片。应用不会将原图写入日记。
 
+### 本机复购体验
+
+以下步骤适用于已包含 M2 的开发版本。当前在线演示仍为 M1.5，访客无法读取或更新个人记忆。第一次进入本机版会在原 SQLite 日记中增建个人表，保留旧记录。
+
+**不需要先手动建菜品。** 下面用一组构造标签体验两餐，精细记录无需密钥。试玩会写入本机日记，用完请删除测试日记和测试菜品，避免影响个人统计。
+
+1. 在「精细记录 → 营养标签」填写「测试餐」，单位选克、千焦。标签对应 100 克，实际吃下 150 克。按标签原值填能量 418.4、蛋白质 5、脂肪 4、碳水 11。按标签换算，保留「保存后自动整理到个人食物库」并确认保存。
+2. 打开「个人食物库」，能看到待核对候选。先不建档。回到精细记录再录入一次相同标签，在确认页的「发现相似记录，确认是同款吗？」中选择「一起建档」，再确认保存。
+3. 回到个人库，应显示已关联 2 餐，尚无可用证据。构造标签选「不采纳，保留本餐」。在「查看关联日记与来源」中可以纠正单餐关联。也可以先跳过同款选择，再去个人库分批核对或忽略。
+4. 实际使用时，在「普通记录」输入菜名、档口或上传照片，估算会请求百炼。保存后自动提取候选。只有本人核对过的实称和标签才能用于后续校准。选择参考历史时，相关摘要发给百炼，不另附凭据编号。已追问过的餐可稍后在库内核对。
+
+只整理启用后新保存且允许整理的餐次。未核对的候选不会给模型提供历史数值，重复引用不会增加校准次数。个人库支持手动维护，修改或删除原餐会使源自该餐的校准失效。
+
+离线对照可运行 `.venv/bin/python -m scripts.evaluate_memory`。使用临时库和固定模拟输出，仅验证流程，不能作为真实记忆收益。当前按名称和别名找候选，地点、规格、做法需核对。纯照片无可靠线索时请手选同款。食堂线索按常见表达提取，向量检索及任务恢复尚未接入。
+
 ## 工作原理
 
-普通记录由 LangChain Agent 处理。精细记录直接调用同一套 Python 换算函数。两条路径都先生成可核对的草稿。
+[LangGraph](yican/workflow.py) 编排单次记录的交互，普通记录由 LangChain Agent 处理。精细记录直接调用同一套 Python 换算函数。两条路径都先生成可核对的草稿。
 
 ```mermaid
 flowchart TD
@@ -106,7 +121,7 @@ uv pip sync --python .venv/bin/python requirements.txt
 ./check.sh
 ```
 
-测试使用模拟模型、构造输入和临时数据库，无需真实密钥。当前共 **88 项回归测试**，包括 [76 项应用测试](tests/app/)和 [12 项部署测试](tests/deploy/)，另有独立的[发布预检](deploy/preflight.py)。这些用例验证程序行为，模型估算误差需单独评估。
+测试使用模拟模型、构造输入和临时数据库，无需真实密钥。当前共 **141 项回归测试**，包括 [129 项应用测试](tests/app/)和 [12 项部署测试](tests/deploy/)，另有独立的[发布预检](deploy/preflight.py)。这些用例验证程序行为，模型估算误差需单独评估。
 
 缺少 Caddy 时，默认跳过 3 项代理测试。完整验证需将 Caddy 2.11.9 加入 `PATH`，允许监听本机回环地址，然后执行 `./check.sh --strict -v`。严格模式下任何跳过都会导致失败。[GitHub Actions](.github/workflows/ci.yml) 使用相同的严格检查入口。
 
@@ -114,6 +129,8 @@ uv pip sync --python .venv/bin/python requirements.txt
 
 | 想了解的行为 | 实现 | 对应测试 |
 | --- | --- | --- |
+| 从日记发现菜品 | [提取与关联](yican/discovery.py) → [用户核对](yican/ui/discovery.py) | [提取](tests/app/test_discovery.py) · [核对](tests/app/test_discovery_review.py) · [页面](tests/app/test_discovery_pages.py) |
+| 本机复购与证据 | [个人库](yican/memory.py) → [筛选](yican/recall.py) → [工作流](yican/workflow.py) | [记忆](tests/app/test_memory.py) · [复购](tests/app/test_recall.py) · [对照](tests/app/test_evaluation.py) |
 | 从照片到待确认草稿 | [应用入口](app.py) → [录入](yican/ui/recording.py) → [估算](yican/agent/estimator.py) | [追问与跳过](tests/app/test_followup.py) |
 | 从模型调用到营养换算 | [工具定义](yican/agent/tools.py) → [计算公式](yican/meals/calculations.py) | [工具调用](tests/app/test_agent.py) · [构造示例](tests/app/test_examples.py) |
 | 保存、编辑和按日汇总 | [日记](yican/journal.py) → [历史记录](yican/ui/history.py) → [每日目标](yican/ui/targets.py) | [数据库读写](tests/app/test_journal.py) · [历史编辑](tests/app/test_history.py) |

@@ -16,10 +16,10 @@ def _local_examples(day, slot):
         for name in (YOGURT, RICE):
             if st.button(name, key="local-" + name, width="stretch"):
                 meal, inputs = example_inputs(name)
-                preview(day, slot, mark_example(meal), inputs=inputs, weights=None, sample=True)
+                preview(day, slot, meal=mark_example(meal), inputs=inputs, weights=None, sample=True)
 
 
-def ordinary(day, slot, *, demo, request_estimate):
+def ordinary(day, slot, *, demo, request_estimate, book=None, rows=()):
     state = st.session_state
     if demo and not demo_key():
         st.subheader("先试着记一餐")
@@ -58,16 +58,21 @@ def ordinary(day, slot, *, demo, request_estimate):
                                placeholder="例如，食堂番茄炒蛋和一碗米饭，米饭吃了大半。")
         weight = st.number_input("实际吃下的可食总重（克，可选）", min_value=0.1, value=None,
                                  max_value=100000.0, placeholder="没有称重就留空")
+        query, enabled = None, False
+        if book and not demo:
+            from .library import recall_fields
+            query, enabled = recall_fields(rows)
         if not demo:
             st.caption("提交会将照片和本餐描述发送至百炼估算，按调用计费。本机不保存照片。")
         submit = st.form_submit_button("估算这一餐", type="primary", width="stretch")
     if submit:
-        with st.spinner("正在估算份量与营养…"):
-            meal = request_estimate(caption, raw, weight=weight)
+        if query and not enabled:
+            caption = query.caption(caption)
+            query, enabled = None, False
         sample = demo and bool(state.get("sample_text")) and caption == state.sample_text
-        if sample:
-            mark_example(meal)
-        preview(day, slot, meal, caption=caption, photo=raw, weight=weight, sample=sample)
+        with st.spinner("正在估算份量与营养…"):
+            preview(day, slot, estimate=request_estimate, caption=caption, photo=raw,
+                    weight=weight, sample=sample, query=query, book=book, allow_memory=enabled)
 
 
 def fine(day, slot, *, demo):
@@ -84,4 +89,4 @@ def fine(day, slot, *, demo):
         result = recipe_form(f"recipe{state.serial}")
     if result:
         meal, inputs, weights = result
-        preview(day, slot, meal, inputs=inputs, weights=weights)
+        preview(day, slot, meal=meal, inputs=inputs, weights=weights)

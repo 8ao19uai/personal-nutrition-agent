@@ -1,5 +1,5 @@
 """只操作当前 Streamlit 会话的临时状态，不持有数据库连接。"""
-from uuid import uuid4
+from yican.workflow import start
 
 import streamlit as st
 
@@ -16,7 +16,7 @@ def clear_draft(message):
     st.rerun()
 
 
-def preview(day, slot, meal, **context):
+def preview(day, slot, **context):
     """新建草稿才分配编号，之后追问或编辑沿用同一编号。"""
-    st.session_state.draft = dict(id=uuid4().hex, day=day, slot=slot, meal=meal, **context)
+    st.session_state.draft = start(day, slot, **context)
     st.rerun()
