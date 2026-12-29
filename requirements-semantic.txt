@@ -1,0 +1,6 @@
+# 本机 M2-05 可选依赖，和 -c requirements.txt 一起安装，不进入访客镜像。
+pymilvus==2.6.19
+milvus-lite==2.5.1
+setuptools==80.10.2
+tokenizers==1.0.1
+onnxruntime==1.32.0

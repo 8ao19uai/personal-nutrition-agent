@@ -64,7 +64,31 @@ chmod 600 .env
 
 只整理启用后新保存且允许整理的餐次。未核对的候选不会给模型提供历史数值，重复引用不会增加校准次数。个人库支持手动维护，修改或删除原餐会使源自该餐的校准失效。
 
-离线对照可运行 `.venv/bin/python -m scripts.evaluate_memory`。使用临时库和固定模拟输出，仅验证流程，不能作为真实记忆收益。当前按名称和别名找候选，地点、规格、做法需核对。纯照片无可靠线索时请手选同款。食堂线索按常见表达提取，向量检索及任务恢复尚未接入。
+离线对照可运行 `.venv/bin/python -m scripts.evaluate_memory`。使用临时库和固定模拟输出，仅验证流程，不能作为真实记忆收益。当前按名称和别名找候选，地点、规格、做法需核对。纯照片无可靠线索时请手选同款。食堂线索按常见表达提取，任务恢复尚未接入。
+
+### 本地语义检索
+
+在包含 M2-05 的个人开发版中，可以尝试通过不同叫法找已校准菜品。默认仍按菜名和已登记别名检索。没有接入访客版，索引与权重不进部署包。本机已准备好可选依赖时可直接试查。
+
+**首次准备**　在 Linux x86_64 上先完成一次 `./run.sh`，停止后在项目根目录执行下列命令。仅首次安装和下载需要网络，模型约 24 MB。若以后运行依赖同步清除了可选包，重新执行安装即可。
+
+```bash
+uv pip install --python .venv/bin/python -c requirements.txt -r requirements-semantic.txt
+.venv/bin/python -m scripts.prepare_semantic
+./run.sh
+```
+
+**不调用百炼的验收**　在「个人食物库」中展开「试查同款」。假设已有一食堂的「番茄炒蛋」，有一份有效实称，未登记「西红柿炒鸡蛋」别名。输入「一食堂的西红柿炒鸡蛋」，先直接试查，再勾选「试查时加入语义候选」重试。应看到相似度和同款提示。改成没有这道菜的其他食堂，原档口应被排除。重建索引后再查，日记和校准数不变。该入口需要至少一道已建档的菜品，仅展示有有效校准的候选。
+
+没有现成菜品时可直接运行下面的构造样本测试。测试使用临时日记和真实本地向量模型，页面联调中的营养估算为模拟响应。需要可写临时目录、HOME 环境变量和本机套接字权限。
+
+```bash
+.venv/bin/python -m scripts.check_index
+.venv/bin/python -m scripts.evaluate_retrieval
+.venv/bin/python -m unittest tests.app.integration_semantic
+```
+
+**日常使用**　在「普通记录 → 复购参考」勾选「参考个人食物库」和「也查找相似说法」。提交用餐描述时才会在本机检索。相似度只用于候选排序，选中同款后才引用历史营养信息。跳过后照常估算。普通记录仍会按原流程调用百炼。缺少向量依赖、模型或索引故障时，自动回到名称和别名匹配。
 
 ## 工作原理
 
@@ -121,7 +145,7 @@ uv pip sync --python .venv/bin/python requirements.txt
 ./check.sh
 ```
 
-测试使用模拟模型、构造输入和临时数据库，无需真实密钥。当前共 **141 项回归测试**，包括 [129 项应用测试](tests/app/)和 [12 项部署测试](tests/deploy/)，另有独立的[发布预检](deploy/preflight.py)。这些用例验证程序行为，模型估算误差需单独评估。
+测试使用模拟模型、构造输入和临时数据库，无需真实密钥。当前共 **156 项回归测试**，包括 [144 项应用测试](tests/app/)和 [12 项部署测试](tests/deploy/)，另有独立的[发布预检](deploy/preflight.py)。这些用例验证程序行为，模型估算误差需单独评估。
 
 缺少 Caddy 时，默认跳过 3 项代理测试。完整验证需将 Caddy 2.11.9 加入 `PATH`，允许监听本机回环地址，然后执行 `./check.sh --strict -v`。严格模式下任何跳过都会导致失败。[GitHub Actions](.github/workflows/ci.yml) 使用相同的严格检查入口。
 
@@ -130,6 +154,7 @@ uv pip sync --python .venv/bin/python requirements.txt
 | 想了解的行为 | 实现 | 对应测试 |
 | --- | --- | --- |
 | 从日记发现菜品 | [提取与关联](yican/discovery.py) → [用户核对](yican/ui/discovery.py) | [提取](tests/app/test_discovery.py) · [核对](tests/app/test_discovery_review.py) · [页面](tests/app/test_discovery_pages.py) |
+| 相似说法查找 | [本机向量](yican/semantic.py) → [核对条件](yican/recall.py) | [混合检索](tests/app/test_semantic.py) · [构造样本对照](scripts/evaluate_retrieval.py) |
 | 本机复购与证据 | [个人库](yican/memory.py) → [筛选](yican/recall.py) → [工作流](yican/workflow.py) | [记忆](tests/app/test_memory.py) · [复购](tests/app/test_recall.py) · [对照](tests/app/test_evaluation.py) |
 | 从照片到待确认草稿 | [应用入口](app.py) → [录入](yican/ui/recording.py) → [估算](yican/agent/estimator.py) | [追问与跳过](tests/app/test_followup.py) |
 | 从模型调用到营养换算 | [工具定义](yican/agent/tools.py) → [计算公式](yican/meals/calculations.py) | [工具调用](tests/app/test_agent.py) · [构造示例](tests/app/test_examples.py) |

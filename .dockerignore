@@ -18,6 +18,7 @@
 !yican/memory.py
 !yican/discovery.py
 !yican/recall.py
+!yican/semantic.py
 !yican/ui/library.py
 !yican/ui/discovery.py
 !yican/workflow.py

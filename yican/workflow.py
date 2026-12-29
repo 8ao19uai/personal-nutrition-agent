@@ -14,7 +14,7 @@ from yican.agent import InputError
 from yican.examples import mark_example
 from yican.meals.models import Meal
 from yican.memory import FoodBook
-from yican.recall import find, save_personal, verify
+from yican.recall import retrieve, save_personal, verify
 from yican.agent.tools import available_tools
 
 
@@ -80,12 +80,15 @@ def lookup(state: State, runtime: Runtime[Services]):
     if not runtime.context.book or not draft.get("allow_memory", True) or available_tools(draft["original_text"]):
         return {"draft": draft}
     try:
-        candidates = find(runtime.context.book, query, draft["caption"], draft["day"], draft.get("weight"))
+        candidates, draft["recall_notice"] = retrieve(
+            runtime.context.book, query, draft["original_text"], draft["day"], draft.get("weight"),
+            semantic=draft.get("semantic", False))
     except (sqlite3.Error, ValidationError):
         candidates = []
         draft["fallback"] = True
     if candidates:
-        if len(candidates) == 1 and all((query.place, query.spec, query.method, query.name)):
+        if (len(candidates) == 1 and candidates[0].similarity is None
+                and all((query.place, query.spec, query.method, query.name))):
             draft["match"] = candidates[0]
         else:
             draft["options"] = candidates

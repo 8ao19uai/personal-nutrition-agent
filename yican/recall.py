@@ -1,12 +1,17 @@
 """只向模型发送本次用得到的数值。匹配和证据标识始终留在本机。"""
+from collections import Counter
 from datetime import date
+import re
 from typing import Annotated
 from pydantic import Field
 
 from yican.agent import InputError
-from yican.discovery import context_from, track
+from yican.discovery import PLACE, context_from, track
 from yican.memory import Dish, Evidence, UNITS, norm
 from yican.meals.models import Checked, Positive
+
+MIN_SCORE = 0.76
+SEMANTIC_LIMIT = 3
 
 Clue = Annotated[str, Field(max_length=300)]
 
@@ -55,29 +60,75 @@ class Match(Checked):
     refs: dict[str, Evidence]
     summary: list[str]
     previous: float | None = None
+    similarity: float | None = None
 
     def notes(self):
         d = self.dish
-        return [f"参考个人库 · {d.name} · {d.place} · {d.spec} · {d.method}（历史参考，非本次实测）",
+        reason = "已核对语义候选 · " if self.similarity is not None else ""
+        return [f"{reason}参考个人库 · {d.name} · {d.place} · {d.spec} · {d.method}（历史参考，非本次实测）",
                 *self.summary]
 
 
-def find(book, query: Query, caption, day: date, weight):
+def search_text(caption):
+    """去掉已识别的地点与份型，保留菜名和做法。含歧义时不猜测档口。"""
+    text = norm(caption)
+    context = context_from(text)
+    if not context or len(set(re.findall(PLACE, text))) > 1:
+        return ""
+    for field in ("place", "spec"):
+        if context[field]:
+            text = text.replace(context[field], "")
+    return re.sub(r"^(?:今天|早上|中午|晚上|我|吃了?|点了?|在|的|一份|又|[，,。 ])+", "", text)
+
+
+def retrieve(book, query, caption, day, weight, *, semantic=False):
+    """向量只补充候选。即使向量查询失败，也照常执行 SQLite 查询。"""
+    scores = None
+    notice = ""
+    if semantic and not query.selected_id:
+        text = search_text(query.name or caption)
+        if text:
+            try:
+                from yican.semantic import index
+                scores = index.search(book, text)
+            except Exception:
+                # 可选依赖、模型或本地服务异常。避免把路径和底层异常发到页面。
+                notice = "语义检索暂不可用，已改用菜名和别名查找。可在个人食物库重建索引。"
+    return find(book, query, caption, day, weight, scores=scores), notice
+
+
+def _rank(match):
+    # 仅在相似度相近时优先考虑同一属性的独立样本与时效。
+    facts = list(match.refs.values())
+    count = max(Counter(f.field for f in facts).values(), default=0)
+    newest = max((f.day for f in facts), default=date.min)
+    return round(match.similarity, 2), count, newest, match.similarity
+
+
+def find(book, query: Query, caption, day: date, weight, *, scores=None):
     """缺少身份字段时由用户消歧。明确冲突的结构化条件直接排除。"""
     current = query.current(weight)
     rows = book.dishes()
     text = norm(caption)
-    results = []
+    results, extra = [], []
     context = context_from(caption)
     for key, dish, version in rows:
         if query.selected_id and key != query.selected_id:
             continue
         names = [norm(n) for n in [dish.name, *dish.aliases]]
-        if query.name:
-            if norm(query.name) not in names:
-                continue
-        elif not any(n in text for n in names):
+        # 已登记的短别名可能只是另一道菜的部分名称，例如“番茄鸡蛋汤”。
+        # 限制在菜名紧接汤或羹的情况，避免误伤“炒蛋配一碗汤”。
+        if (not query.selected_id and not dish.name.endswith(("汤", "羹"))
+                and any(n + end in text for n in names for end in ("汤", "羹"))
+                and not any(n.endswith(("汤", "羹")) and n in text for n in names)):
             continue
+        exact = norm(query.name) in names if query.name else any(n in text for n in names)
+        similarity = None
+        if not exact:
+            # 每次都回查当前菜品版本。旧索引、异库条目或已删除菜品无法通过这里。
+            similarity = (scores or {}).get((key, version))
+            if query.selected_id or similarity is None or not MIN_SCORE <= similarity <= 1.001:
+                continue
         if any(norm(getattr(query, k)) != norm(getattr(dish, k))
                for k in ("place", "method", "spec") if getattr(query, k)):
             continue
@@ -108,8 +159,10 @@ def find(book, query: Query, caption, day: date, weight):
             match.summary.append(note)
             match.refs.update(pairs)
         if match.refs or current or query.selected_id:
-            results.append(match)
-    return results
+            match.similarity = similarity
+            (results if exact else extra).append(match)
+    # 先按上下文排除冲突，保留所有精确命中，最多补充三个相似菜。
+    return results + sorted(extra, key=_rank, reverse=True)[:SEMANTIC_LIMIT]
 
 
 def verify(db, match):

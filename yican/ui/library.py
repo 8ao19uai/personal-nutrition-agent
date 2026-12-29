@@ -28,6 +28,41 @@ def edit_dish(book, key=None, dish=None, version=None):
             st.rerun()
 
 
+def show_candidate(candidate):
+    st.text(dish_title(candidate.dish))
+    if candidate.similarity is not None:
+        st.caption(f"语义相似度 {candidate.similarity:.2f} · 只表示叫法相近，需核对同款")
+    else:
+        st.caption("菜名或已登记别名匹配")
+
+
+def try_lookup(book, today):
+    from yican.recall import Query, retrieve
+
+    with st.expander("试查同款 · 不调用百炼"):
+        st.caption("按今天有效的校准凭据试查。不会记餐或改动凭据。语义检索需要本机可选依赖与模型。")
+        with st.form("test-lookup"):
+            name = st.text_input("试查描述", placeholder="如 一食堂的西红柿炒鸡蛋", max_chars=300)
+            use = st.checkbox("试查时加入语义候选", value=False)
+            submit = st.form_submit_button("查找同款")
+        if submit and name.strip():
+            matches, warning = retrieve(book, Query(), name, today, None, semantic=use)
+            if warning:
+                st.warning(warning)
+            for match in matches:
+                show_candidate(match)
+            if not matches:
+                st.info("未找到有有效校准的同款候选。")
+        if st.button("重建本机语义索引"):
+            try:
+                from yican.semantic import index
+                index.rebuild(book)
+            except Exception:
+                st.warning("重建失败，请检查本机语义依赖和模型。菜名与别名查找仍可用。")
+            else:
+                st.success("已从个人食物库重建索引，日记和校准未改动。")
+
+
 def library(book, today):
     st.subheader("个人食物库")
     st.caption("同名菜品按档口、规格与做法分开。只登记亲自称重或包装标签，不要把估算当实测。")
@@ -38,6 +73,7 @@ def library(book, today):
         edit_dish(book)
     if not rows:
         return
+    try_lookup(book, today)
     st.markdown("**已确认菜品**")
     choices = {k:(d,v) for k,d,v in rows}
     opening = st.session_state.pop("open_dish", None)
@@ -95,6 +131,8 @@ def recall_fields(rows):
 
     with st.expander("复购参考 · 可选同款、补充实称"):
         enabled = st.checkbox("参考个人食物库", value=True)
+        semantic = st.checkbox("也查找相似说法（本机实验）", value=False)
+        st.caption("需同时开启个人库参考。有文字描述时在本机找相似菜名，选中同款后才会引用。")
         st.caption("根据描述找候选。提交时仅将菜名、相关份量或标签摘要发给百炼，不附档口和凭据编号。")
         dishes = {key: dish for key, dish, _ in rows}
         selected = st.selectbox("已确认同档口、同做法、同规格", list(dishes), disabled=not dishes,
@@ -112,7 +150,7 @@ def recall_fields(rows):
         if place and place.strip() != dish.place:
             raise InputError("所选菜品和限定档口不同，请核对后再试。")
         clue = dish.model_dump(exclude={"aliases"})
-    return Query(**clue, selected_id=selected, rice_grams=rice, rice_pct=percent, whole_weighed=whole), enabled
+    return Query(**clue, selected_id=selected, rice_grams=rice, rice_pct=percent, whole_weighed=whole), enabled, semantic
 
 
 def choose_match(draft, book, estimate):
@@ -123,7 +161,7 @@ def choose_match(draft, book, estimate):
     st.text(draft["caption"])
     for candidate in draft["options"]:
         with st.container(border=True):
-            st.text(dish_title(candidate.dish))
+            show_candidate(candidate)
             for note in candidate.summary:
                 st.text(note)
             if candidate.previous is not None:

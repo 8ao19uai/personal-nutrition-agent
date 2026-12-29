@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # 只支持本项目当前的精确路径子集，不模拟 Docker 的通用规则。
 ALLOWED = re.compile(
     r"(?:app\.py|requirements\.txt|\.streamlit/config\.toml"
-    r"|yican/(?:__init__|config|demo|examples|foods|quota|journal|memory|discovery|recall|workflow)\.py|yican/ui/style\.css"
+    r"|yican/(?:__init__|config|demo|examples|foods|quota|journal|memory|discovery|recall|semantic|workflow)\.py|yican/ui/style\.css"
     r"|yican/agent/(?:__init__|errors|estimator|images|parsing|prompts|tools)\.py"
     r"|yican/meals/(?:__init__|models|calculations)\.py"
     r"|yican/ui/(?:__init__|history|library|discovery|precise|presentation|recording|review|session|targets)\.py"

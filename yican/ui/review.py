@@ -31,6 +31,8 @@ def _edit_precise(draft):
 
 
 def review(draft, db, *, demo, request_estimate, book=None):
+    if draft.get("recall_notice"):
+        st.warning(draft["recall_notice"])
     if draft.get("options"):
         from .library import choose_match
         choose_match(draft, book, request_estimate)

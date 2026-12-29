@@ -58,10 +58,10 @@ def ordinary(day, slot, *, demo, request_estimate, book=None, rows=()):
                                placeholder="例如，食堂番茄炒蛋和一碗米饭，米饭吃了大半。")
         weight = st.number_input("实际吃下的可食总重（克，可选）", min_value=0.1, value=None,
                                  max_value=100000.0, placeholder="没有称重就留空")
-        query, enabled = None, False
+        query, enabled, semantic = None, False, False
         if book and not demo:
             from .library import recall_fields
-            query, enabled = recall_fields(rows)
+            query, enabled, semantic = recall_fields(rows)
         if not demo:
             st.caption("提交会将照片和本餐描述发送至百炼估算，按调用计费。本机不保存照片。")
         submit = st.form_submit_button("估算这一餐", type="primary", width="stretch")
@@ -72,7 +72,8 @@ def ordinary(day, slot, *, demo, request_estimate, book=None, rows=()):
         sample = demo and bool(state.get("sample_text")) and caption == state.sample_text
         with st.spinner("正在估算份量与营养…"):
             preview(day, slot, estimate=request_estimate, caption=caption, photo=raw,
-                    weight=weight, sample=sample, query=query, book=book, allow_memory=enabled)
+                    weight=weight, sample=sample, query=query, book=book, allow_memory=enabled,
+                    semantic=enabled and semantic)
 
 
 def fine(day, slot, *, demo):
