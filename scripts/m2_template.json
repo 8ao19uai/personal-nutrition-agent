@@ -19,10 +19,12 @@
     {
       "code": "test01",
       "day": "2026-01-02",
+      "scenario": "same",
+      "photo": null,
       "caption": "替换为实际描述，不含评分答案",
-      "query": {"name":"替换为菜名","place":"替换为档口代号","spec":"替换为规格","method":"替换为做法"},
+      "query": {"place":"替换为档口代号"},
       "weight": null,
-      "choose": null,
+      "choose": "dish01",
       "truth": {
         "expected": "dish01",
         "portion_g": null,

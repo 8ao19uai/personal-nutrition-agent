@@ -22,6 +22,8 @@
 !yican/ui/library.py
 !yican/ui/discovery.py
 !yican/workflow.py
+!yican/checkpoints.py
+!yican/trace.py
 !yican/meals/__init__.py
 !yican/meals/models.py
 !yican/meals/calculations.py
@@ -34,6 +36,7 @@
 !yican/ui/presentation.py
 !yican/ui/recording.py
 !yican/ui/review.py
+!yican/ui/resume.py
 !yican/ui/session.py
 !yican/ui/style.css
 !yican/ui/targets.py

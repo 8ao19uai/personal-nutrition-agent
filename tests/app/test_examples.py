@@ -76,6 +76,36 @@ class Examples(ModelFixture):
             self.assertEqual(page.session_state["draft"]["meal"].nutrition, expected.nutrition)
             self.assertIn(SAMPLE_NOTE, page.session_state["draft"]["meal"].notes)
 
+    def test_peeled_egg_recipe_from_demo(self):
+        # 模拟模型保留“去壳”修饰词，实际执行工具、成分表匹配与保存。
+        os.environ["DEMO_DASHSCOPE_API_KEY"] = "fake"
+        page = start_page()
+        click(page, RICE)
+        text = page.text_area[0].value
+        self.assertIn("熟白米饭100克", text)
+        self.assertIn("水煮蛋50克", text)
+        self.assertFalse(self.requests)
+        recipe = {"name": RICE, "percent": 100, "items": [
+            {"name": "熟白米饭", "grams": 100, "state": "cooked"},
+            {"name": "去壳水煮蛋", "grams": 50, "state": "cooked"},
+        ]}
+        self.message = {"content": None, "tool_calls": [{
+            "id": "rice", "type": "function",
+            "function": {"name": "recipe_calc", "arguments": json.dumps({"recipe": recipe})},
+        }]}
+        click(page, "估算这一餐")
+        self.assertFalse(page.error)
+        meal = page.session_state["draft"]["meal"]
+        self.assertIn("配方换算", meal.source)
+        self.assertEqual(meal.nutrition.kcal, 207.5)
+        self.assertTrue(any("FDC 173424" in note for note in meal.notes))
+        self.assertIn(SAMPLE_NOTE, meal.notes)
+        db, day = page.session_state["guest_db"], page.date_input[0].value
+        self.assertFalse(db.entries(day))
+        click(page, "确认保存")
+        self.assertEqual(len(db.entries(day)), 1)
+        self.assertEqual(len(self.requests), 1)
+
     def test_offline_available_with_exhausted_limit(self):
         os.environ.update(DEMO_DASHSCOPE_API_KEY="fake", DEMO_DAILY_LIMIT="0")
         page = start_page()

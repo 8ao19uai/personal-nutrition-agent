@@ -83,10 +83,10 @@ class ToolFlow(PageFixture):
         self.assert_rejected()
 
     def test_unmatched_name_reaches_calculation_but_no_draft(self):
-        # M1.5-08 的一种候选失败路径。线上当次实际入参未知。
+        # 带壳重不能当作食用重量，即使同一道菜的去壳重可换算。
         _, recipe = example_inputs(RICE)
         args = recipe.model_dump()
-        args["items"][1]["name"] = "去壳水煮蛋"
+        args["items"][1]["name"] = "带壳水煮蛋"
         with patch("yican.agent.tools.from_recipe", wraps=from_recipe) as calculate:
             self.submit_recipe(args)
             calculate.assert_called_once()

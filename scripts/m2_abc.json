@@ -1,0 +1,23 @@
+{
+  "synthetic": true,
+  "calibration": [
+    {"code":"chicken","dish":{"name":"鸡腿饭","place":"一食堂","spec":"标准份","method":"卤制","aliases":["鸡腿套餐"]},
+     "facts":[{"field":"米饭熟重","value":200,"day":"2026-01-01","origin":"s1"}]},
+    {"code":"tomato","dish":{"name":"番茄炒蛋","place":"一食堂","spec":"标准份","method":"炒"},
+     "facts":[{"field":"整份可食重","value":180,"day":"2026-01-01","origin":"s3"}]},
+    {"code":"revoked","dish":{"name":"炒饭","place":"一食堂","spec":"小份","method":"炒"},
+     "facts":[{"field":"整份可食重","value":300,"day":"2026-01-01","origin":"s2"}],"revoked":true}
+  ],
+  "cases":[
+    {"code":"same","scenario":"same","day":"2026-01-02","caption":"鸡腿饭","query":{"name":"鸡腿饭","place":"一食堂","spec":"标准份","method":"卤制","rice_pct":50},"truth":{"expected":"chicken","basis":"构造整餐","portion_g":300,"kcal":430}},
+    {"code":"alias","scenario":"alias","day":"2026-01-03","caption":"鸡腿套餐","query":{"place":"一食堂"},"choose":"chicken","truth":{"expected":"chicken","basis":"构造整餐","portion_g":380}},
+    {"code":"different","scenario":"different","day":"2026-01-04","caption":"鸡腿饭","query":{"place":"二食堂"},"truth":{"expected":null,"basis":"构造异店"}},
+    {"code":"new","scenario":"new","day":"2026-01-05","caption":"鱼丸汤","query":{},"truth":{"expected":null,"basis":"构造新菜"}},
+    {"code":"skip","scenario":"skip","day":"2026-01-06","caption":"鸡腿饭","query":{},"truth":{"expected":"chicken","basis":"构造跳过"}},
+    {"code":"changed","scenario":"changed","day":"2026-01-07","caption":"鸡腿饭","query":{"rice_grams":250},"choose":"chicken","truth":{"expected":"chicken","basis":"构造新实称和整份参考","portion_g":420}},
+    {"code":"removed","scenario":"removed","day":"2026-01-08","caption":"炒饭","query":{},"truth":{"expected":null,"basis":"构造已删除"}},
+    {"code":"spoken","scenario":"alias","day":"2026-01-09","caption":"一食堂的西红柿炒鸡蛋","query":{"place":"一食堂"},"choose":"tomato","truth":{"expected":"tomato","basis":"构造口语别称","portion_g":190}},
+    {"code":"another","scenario":"different","day":"2026-01-09","caption":"三食堂的西红柿炒鸡蛋","query":{"place":"三食堂"},"truth":{"expected":null,"basis":"构造异店"}},
+    {"code":"bad-response","day":"2026-01-09","caption":"馄饨","query":{},"truth":{"expected":null,"basis":"测试无效响应","portion_g":200}}
+  ]
+}

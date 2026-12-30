@@ -154,7 +154,7 @@ def recall_fields(rows):
 
 
 def choose_match(draft, book, estimate):
-    from yican.workflow import advance
+    from .session import advance
 
     st.subheader("这次是哪一份？")
     st.caption("尚未调用模型。请核对档口、规格与做法，拿不准可以跳过。")
@@ -175,6 +175,7 @@ def choose_match(draft, book, estimate):
         st.rerun()
     if st.button("放弃草稿"):
         from .session import clear_draft
+        advance("discard", draft)
         clear_draft("未新增记录。")
 
 

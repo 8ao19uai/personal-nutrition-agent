@@ -6,6 +6,7 @@ from typing import Annotated
 from pydantic import Field
 
 from yican.agent import InputError
+from yican.trace import event
 from yican.discovery import PLACE, context_from, track
 from yican.memory import Dish, Evidence, UNITS, norm
 from yican.meals.models import Checked, Positive
@@ -91,8 +92,10 @@ def retrieve(book, query, caption, day, weight, *, semantic=False):
             try:
                 from yican.semantic import index
                 scores = index.search(book, text)
+                event("semantic")
             except Exception:
                 # 可选依赖、模型或本地服务异常。避免把路径和底层异常发到页面。
+                event("semantic_fallback")
                 notice = "语义检索暂不可用，已改用菜名和别名查找。可在个人食物库重建索引。"
     return find(book, query, caption, day, weight, scores=scores), notice
 
@@ -181,6 +184,9 @@ def save_personal(book, draft):
         db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT 1 FROM meals WHERE id=?", (draft["id"],)).fetchone():
             return False, None
+        if "revision" in draft:
+            from yican.checkpoints import consume
+            consume(db, draft)
         match = draft.get("match")
         if match:
             verify(db, match)

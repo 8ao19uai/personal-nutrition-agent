@@ -1,73 +1,29 @@
-"""M2-04。默认用固定响应验证 A/B 流程。真实请求必须显式指定独立数据与上限。"""
+"""M2-07。默认离线 A/B，--abc 加入真实本机语义检索。真实请求必须显式指定独立数据与上限。"""
 import argparse
-from datetime import date
 from hashlib import sha256
 import json
 from pathlib import Path
-from statistics import mean
+from contextlib import contextmanager
+import shutil
+import subprocess
+import sqlite3
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
 import httpx
 from langchain_openai import ChatOpenAI
-from pydantic import Field, ValidationError, model_validator
+from pydantic import ValidationError
 
 from yican.agent import InputError, estimate
-from yican.config import MODEL
+from yican import trace
+from yican.config import MODEL, read_config
+from yican.recall import MIN_SCORE, SEMANTIC_LIMIT, find
+from yican.semantic import REVISION, index
+from scripts.m2_report import markdown, score
 from yican.journal import Journal
-from yican.meals.models import Checked, Number, Positive, Text
-from yican.memory import Dish, Evidence, FoodBook
-from yican.recall import Query
+from yican.memory import FoodBook
+from scripts.m2_samples import Trial, photos_for
 from yican.workflow import advance, question_of, start
-
-
-class Calibration(Checked):
-    code: Text
-    dish: Dish
-    facts: list[Evidence] = Field(min_length=1)
-    revoked: bool = False
-
-
-class Truth(Checked):
-    """仅评分使用。缺失值为 None，保留真实的 0。"""
-    expected: Text | None
-    portion_g: Positive | None = None
-    kcal: Number | None = None
-    protein_g: Number | None = None
-    fat_g: Number | None = None
-    carbs_g: Number | None = None
-    basis: Text
-
-
-class Case(Checked):
-    code: Text
-    day: date
-    caption: Text
-    query: Query
-    weight: Positive | None = None
-    choose: Text | None = None  # 预先固定的候选回答，留空表示跳过
-    truth: Truth
-
-
-class Trial(Checked):
-    synthetic: bool
-    calibration: list[Calibration] = Field(min_length=1)
-    cases: list[Case] = Field(min_length=1)
-
-    @model_validator(mode="after")
-    def split(self):
-        ids = [r.code for r in self.calibration + self.cases]
-        sources = [e.origin for row in self.calibration for e in row.facts]
-        if len(set(ids)) != len(ids) or set(sources).intersection(r.code for r in self.cases):
-            raise ValueError("餐次编号重复或与校准凭据重叠")
-        if max(e.day for row in self.calibration for e in row.facts) >= min(r.day for r in self.cases):
-            raise ValueError("校准日必须全部早于留出餐")
-        active = {r.code for r in self.calibration if not r.revoked}
-        for case in self.cases:
-            if case.truth.expected is not None and case.truth.expected not in active:
-                raise ValueError("评分目标不是有效菜品")
-            case.query.current(case.weight)
-        return self
 
 
 def seed(db, rows):
@@ -84,7 +40,7 @@ def seed(db, rows):
 
 
 def fixture_response(broken):
-    # 与历史和评分答案无关。两组使用相同响应，仅用于检查流程和评分公式。
+    # 与历史和评分答案无关。所有组使用相同响应，仅用于检查流程和评分公式。
     n = {"kcal": 500, "protein_g": 25, "fat_g": 16, "carbs_g": 64}
     result = dict(name="构造餐", portion_g=350, nutrition=n, assumptions=["离线固定输出"],
                   low={k: v*.8 for k, v in n.items()}, high={k: v*1.2 for k, v in n.items()},
@@ -96,122 +52,183 @@ def fixture_response(broken):
                      "finish_reason": "stop"}]})
 
 
-def run_one(case, group, book, keys, model):
-    # 测试答案只在 score 中使用。两组均保留同一份本次输入和实称。
-    row = dict(code=case.code, group=group, candidates=[], references=[], origins=[],
-               questions=0, requests=0, tools=0, result={}, failure=None,
-               measured=case.weight is not None or case.query.rice_grams is not None)
+class TrialJournal(Journal):
+    """校准完成后，所有组共用同一份临时库。禁止写回任何测试结果。"""
+    frozen = False
+
+    @contextmanager
+    def connect(self):
+        with super().connect() as db:
+            if self.frozen:
+                db.execute("PRAGMA query_only=ON")
+            yield db
+
+
+def run_one(case, group, book, keys, model, photo=None):
+    row = dict(code=case.code, scenario=case.scenario, group=group, candidates=[], references=[],
+               origins=[], questions=0, choices=0, requests=0, result={}, failure=None,
+               measured=case.measured, photo=bool(photo))
     lookup = {v: k for k, v in keys.items()}
 
     def infer(*args, **kwargs):
+        # 产品可以回退。评测不能把回退当作成功的 C 组结果。
+        if trace.recorded("semantic_fallback") or trace.recorded("fallback"):
+            raise InputError("检索回退，本餐不参与误差比较")
+        if row["requests"]:
+            raise InputError("超过单餐单组估算上限")
         row["requests"] += 1
         return estimate(*args, model=model, **kwargs)
 
     began = perf_counter()
-    try:
-        d = start(case.day, "午餐", caption=case.caption, photo=None, weight=case.weight,
-                  query=case.query, book=book, estimate=infer, allow_memory=group == "B")
-        if d.get("options"):
-            row["questions"] += 1
-            row["candidates"] = [lookup[c.key] for c in d["options"]]
-            action = "choose" if case.choose in row["candidates"] else "ignore"
-            d = advance(action, d, estimate=infer, book=book, choice=keys.get(case.choose, ""))["draft"]
-        if question_of(d):
-            row["questions"] += 1
-            d = advance("skip", d)["draft"]
-        meal = d["meal"]
-        match = d.get("match")
-        if match:
-            code = lookup[match.key]
+    chosen = None
+    with trace.collect() as steps:
+        try:
+            d = start(case.day, "午餐", caption=case.caption, photo=photo, weight=case.weight,
+                      query=case.query, book=book, estimate=infer, allow_memory=group != "A",
+                      semantic=group == "C")
+            if d.get("options"):
+                row["questions"] += 1
+                row["choices"] = 1
+                row["candidates"] = [lookup[c.key] for c in d["options"]]
+                chosen = next((c for c in d["options"] if lookup[c.key] == case.choose), None)
+                d = advance("choose" if chosen else "ignore", d, estimate=infer, book=book,
+                            choice=chosen.key if chosen else "")["draft"]
+            if question_of(d):
+                row["questions"] += 1
+                d = advance("skip", d)["draft"]
+            meal = d["meal"]
+            chosen = d.get("match")
+            grams = meal.estimate.portion_g if meal.estimate else meal.label_grams
+            row["result"] = dict(portion_g=grams, **meal.nutrition.model_dump())
+        except InputError as exc:
+            row["failure"] = str(exc)
+            # 唯一精确命中时，若随后估算失败，图不会返回草稿。按同一只读快照还原该条命中。
+            if trace.recorded("exact"):
+                exact = find(book, case.query, case.caption, case.day, case.weight)
+                chosen = exact[0] if len(exact) == 1 else None
+        if chosen:
+            code = lookup[chosen.key]
             if not row["candidates"]:
                 row["candidates"] = [code]
-            if match.refs:
+            if trace.recorded("reference"):
                 row["references"] = [code]
-                row["origins"] = [[e.origin, e.field] for e in match.refs.values()]
-        row["tools"] = int(meal.source.startswith("模型提取"))
-        grams = meal.estimate.portion_g if meal.estimate else meal.label_grams
-        row["result"] = dict(portion_g=grams, **meal.nutrition.model_dump())
-    except InputError as exc:
-        row["failure"] = str(exc)
-    row["ms"] = round((perf_counter()-began)*1000, 2)
+                row["origins"] = [[e.origin, e.field] for e in chosen.refs.values()]
+    events = [s["code"] for s in steps]
+    row.update(events=events, tools=events.count("calculate"), completed_tools=events.count("calculated"),
+               semantic_queries=events.count("semantic"),
+               fallbacks=events.count("semantic_fallback") + events.count("fallback"),
+               ms=round((perf_counter()-began)*1000, 2))
     return row
 
 
-def score(cases, rows):
-    targets = {c.code: c.truth for c in cases}
-    summary = {}
-    for r in rows:
-        truth = targets[r["code"]]
-        r["errors"] = {k: abs(v-getattr(truth, k)) for k, v in r["result"].items()
-                       if v is not None and getattr(truth, k) is not None}
-    for g in ("A", "B"):
-        group = [r for r in rows if r["group"] == g]
-        cited = [r for r in group if r["references"]]
-        known = [r for r in group if targets[r["code"]].expected is not None]
-        summary[g] = dict(
-            complete=[sum(r["failure"] is None for r in group), len(group)],
-            recall=[sum(targets[r["code"]].expected in r["candidates"] for r in known), len(known)],
-            correct=[sum(targets[r["code"]].expected in r["references"] for r in cited), len(cited)],
-            unused=len(group)-len(cited),
-            wrong_ids=[r["code"] for r in cited if targets[r["code"]].expected not in r["references"]],
-            questions=sum(r["questions"] for r in group), requests=sum(r["requests"] for r in group),
-            completed_tools=sum(r["tools"] for r in group), mean_ms=round(mean(r["ms"] for r in group), 2))
-    # 提供实称的测试餐与盲估分开。每个指标只比较双方均有有效结果的餐次。
-    for measured, name in [(False,"blind"), (True,"measured")]:
-        groups = {g: {r["code"]: r["errors"] for r in rows if r["group"] == g
-                      and r["measured"] == measured} for g in ("A","B")}
-        summary[name] = {}
-        for metric in ("portion_g", "kcal", "protein_g", "fat_g", "carbs_g"):
-            paired = [c.code for c in cases if all(metric in groups[g].get(c.code, {}) for g in groups)]
-            summary[name][metric] = dict(n=len(paired), **{
-                g: mean(groups[g][i][metric] for i in paired) if paired else None for g in groups})
-    return summary
-
-
-def evaluate(trial, live=False, limit=0):
-    if live and "替换为" in trial.model_dump_json():
+def preflight(trial, live, limit, groups, check):
+    if live and check:
+        raise ValueError("样本预检不会发送请求，请移除 --live")
+    if (live or check) and "替换为" in trial.model_dump_json():
         raise ValueError("请先填写样本模板")
-    if live and (trial.synthetic or 2*len(trial.cases) > limit):
-        raise ValueError("实测须使用独立实物样本，并显式允许两组的请求次数")
-    rows = []
-    # 每一餐每一组从相同校准集单独建库。全程不触碰个人库，不将输出回写。
-    for case in trial.cases:
-        for group in ("A", "B"):
-            with TemporaryDirectory() as folder:
-                db = Journal(Path(folder)/"trial.sqlite")
-                book, keys = seed(db, trial.calibration)
+    maximum = len(groups) * len(trial.cases)
+    if live and (trial.synthetic or maximum > limit
+                 or any(c.truth.basis.startswith(("构造", "测试无效响应")) for c in trial.cases)):
+        raise ValueError(f"须使用独立实物样本并显式允许最多 {maximum} 次估算")
+    if live and not read_config()[0]:
+        raise ValueError("未配置本机百炼密钥")
+    return maximum
+
+
+def evaluate(trial, live=False, limit=0, *, folder=Path("."), abc=False, check=False):
+    groups = list("ABC" if abc else "AB")
+    maximum = preflight(trial, live, limit, groups, check)
+    photos = photos_for(trial, folder)
+    report = dict(groups=groups, cases=len(trial.cases), max_calls=maximum, repeats=1,
+                  photo_sha256={k: sha256(v).hexdigest() for k, v in photos.items()},
+                  synthetic=trial.synthetic, index_ms=None, model=MODEL if live else "offline",
+                  mode="真实模型，费用待核对" if live else "固定模拟响应，不能衡量模型效果",
+                  policy="候选按 choose 选择，否则跳过。营养追问跳过，无人工纠正。",
+                  cost_cny=None if live else 0)
+    with TemporaryDirectory() as folder_name:
+        db = TrialJournal(Path(folder_name) / "trial.sqlite")
+        book, keys = seed(db, trial.calibration)
+        db.frozen = True
+        if abc:
+            began = perf_counter()
+            try:
+                if not index.search(book, "索引预检"):
+                    raise ValueError("没有可用向量")
+            except Exception:
+                raise ValueError("C 组预检失败。请检查有效菜品、本机权重、向量依赖和本地套接字权限。") from None
+            report.update(index_ms=round((perf_counter()-began)*1000, 2), embedding=REVISION,
+                          threshold=MIN_SCORE, semantic_limit=SEMANTIC_LIMIT)
+        if check:
+            return dict(report, mode="预检通过，营养请求 0 次")
+        rows = []
+        for case in trial.cases:
+            for group in groups:
                 if live:
-                    row = run_one(case, group, book, keys, None)
+                    row = run_one(case, group, book, keys, None, photos.get(case.code))
                 else:
                     broken = trial.synthetic and case.code == "bad-response"
                     with httpx.Client(transport=httpx.MockTransport(lambda _: fixture_response(broken))) as client:
                         model = ChatOpenAI(api_key="offline", base_url="https://mock.invalid/v1",
                                            model="offline", http_client=client, max_retries=0,
                                            use_responses_api=False)
-                        row = run_one(case, group, book, keys, model)
+                        row = run_one(case, group, book, keys, model, photos.get(case.code))
                 rows.append(row)
-    return dict(mode="真实模型" if live else "固定模拟响应，不能衡量模型效果",
-                synthetic=trial.synthetic, model=MODEL if live else "offline",
-                cost_cny=None if live else 0, summary=score(trial.cases, rows), rows=rows)
+    return dict(report, summary=score(trial.cases, rows), rows=rows)
+
+
+def metadata(data):
+    root = Path(__file__).resolve().parents[1]
+    git = None
+    if (root / ".git").exists() and shutil.which("git"):
+        git = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, text=True, capture_output=True)
+    files = [Path(__file__), Path(__file__).with_name("m2_report.py"), Path(__file__).with_name("m2_samples.py")]
+    files.extend(sorted((root/"yican").rglob("*.py")))
+    files.extend([root/"requirements.txt", root/"requirements-semantic.txt", root/"yican/data/sr_legacy.json"])
+    return dict(input_sha256=sha256(data).hexdigest(), git_head=git.stdout.strip() if git else None,
+                runner_sha256=sha256(b"".join(f.read_bytes() for f in files)).hexdigest())
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data", type=Path, default=Path(__file__).with_name("m2_fixture.json"))
+    parser.add_argument("--data", type=Path)
+    parser.add_argument("--abc", action="store_true", help="增加本机语义检索组")
+    parser.add_argument("--check", action="store_true", help="只检查输入和依赖，零营养请求")
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--max-calls", type=int, default=0)
+    parser.add_argument("--output", type=Path, help="新建本机 JSON 报告和同名 Markdown 报告")
     args = parser.parse_args()
-    data = args.data.read_bytes()
+    path = args.data or Path(__file__).with_name("m2_abc.json" if args.abc else "m2_fixture.json")
     try:
+        data = path.read_bytes()
         trial = Trial.model_validate_json(data)
-        report = evaluate(trial, args.live, args.max_calls)
+        if args.output:
+            if args.check or args.output.suffix != ".json":
+                parser.error("正式报告请使用新文件名 xxx.json，预检不生成报告")
+            human = args.output.with_suffix(".md")
+            if (args.output.exists() or human.exists() or args.output.is_symlink()
+                    or human.is_symlink() or not args.output.parent.is_dir()):
+                parser.error("请选择已有目录和未使用的报告名，避免覆盖旧结果")
+        meta = metadata(data)
+        report = evaluate(trial, args.live, args.max_calls, folder=path.parent,
+                          abc=args.abc, check=args.check)
+        report.update(meta)
+        payload = json.dumps(report, ensure_ascii=False, indent=2)
+        if args.output:
+            for target, content in [(args.output, payload), (human, markdown(report))]:
+                with target.open("x", encoding="utf-8") as f:
+                    target.chmod(0o600)
+                    f.write(content)
+            print(report["mode"], "已生成", args.output, human)
+        else:
+            print(payload)
     except ValidationError as exc:
-        parser.error(str([(e["loc"], e["type"]) for e in exc.errors()]))
+        # 不回显输入内容，保留自定义样本校验原因，方便填写模板。
+        parser.error(str([(e["loc"], e["msg"] if e["type"] == "value_error" else e["type"])
+                          for e in exc.errors()]))
     except (InputError, ValueError) as exc:
         parser.error(str(exc))
-    report["input_sha256"] = sha256(data).hexdigest()
-    report["runner_sha256"] = sha256(Path(__file__).read_bytes()).hexdigest()
-    print(json.dumps(report, ensure_ascii=False, indent=2))
+    except (OSError, sqlite3.Error):
+        parser.error("读写失败，请检查样本、报告目录与临时数据库权限")
 
 
 if __name__ == "__main__":

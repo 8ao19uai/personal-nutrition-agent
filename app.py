@@ -25,6 +25,7 @@ except ValueError as exc:
     st.stop()
 book = None
 rows = []
+state.task_saver = None
 if demo:
     db, expired = open_guest(state)
     if expired:
@@ -33,13 +34,16 @@ if demo:
 else:
     db = Journal()
     from yican.memory import FoodBook
+    from yican.checkpoints import MealSaver
+    from yican.ui.resume import pending_tasks, show_trace
     from yican.ui.library import library, confirm_calibration
     try:
         book = FoodBook(db)
         rows = book.dishes()
+        state.task_saver = MealSaver(db)
     except (sqlite3.Error, ValidationError):
         book = None
-        st.warning("个人库暂不可用，可继续无记忆记录。")
+        st.warning("个人库或草稿库暂不可用，可继续无记忆记录。新草稿刷新后会丢失。")
 now = datetime.now(ZoneInfo("Asia/Shanghai"))
 today = now.date()
 slots = ["早餐", "午餐", "晚餐", "加餐"]
@@ -87,6 +91,8 @@ if view != "每日目标":
 left, right = st.columns([1.45, 1], gap="large")
 with left, st.container(key="composer"):
     try:
+        if state.task_saver and not has_draft and view in ("普通记录", "精细记录"):
+            pending_tasks(state.task_saver, book)
         if pending:
             confirm_calibration(book, state.pending_fact)
         elif has_draft:
@@ -121,3 +127,6 @@ if demo:
             reset_guest(state)
             state.notice = "本次体验数据已清空。"
             st.rerun()
+
+if state.task_saver:
+    show_trace(state.task_saver, state.get("draft", {}).get("id"))

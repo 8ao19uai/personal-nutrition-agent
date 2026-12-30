@@ -1,4 +1,4 @@
-"""一次页面提交推进一次图。等待期间由 Streamlit 保管草稿，图本身不持有会话。"""
+"""每次提交运行一次图，个人版仅在稳定的等待点保存可恢复状态。"""
 from dataclasses import dataclass
 from datetime import date
 import sqlite3
@@ -10,6 +10,7 @@ from langgraph.runtime import Runtime
 from langsmith import tracing_context
 from pydantic import BaseModel, Field, ValidationError
 
+from yican.trace import capture, event
 from yican.agent import InputError
 from yican.examples import mark_example
 from yican.meals.models import Meal
@@ -50,6 +51,8 @@ def route(state):
     action, draft = state["action"], state["draft"]
     if action == "discard":
         return "discard"
+    if draft.get("outdated"):
+        raise InputError("原参考已失效，请重新核对。")
     if action == "start" and "meal" not in draft:
         return "lookup" if draft.get("query") else "infer"
     if draft.get("options") and action in ("choose", "ignore"):
@@ -71,13 +74,18 @@ def route(state):
 
 
 def lookup(state: State, runtime: Runtime[Services]):
+    event("lookup")
     draft = state["draft"].copy()
     query = draft["query"]
     query.current(draft.get("weight"))
     query.check_context(draft["caption"])
     draft["original_text"] = draft["caption"]
     draft["caption"] = query.caption(draft["caption"])
-    if not runtime.context.book or not draft.get("allow_memory", True) or available_tools(draft["original_text"]):
+    if not runtime.context.book or not draft.get("allow_memory", True):
+        event("disabled")
+        return {"draft": draft}
+    if available_tools(draft["original_text"]):
+        event("priority")
         return {"draft": draft}
     try:
         candidates, draft["recall_notice"] = retrieve(
@@ -85,10 +93,13 @@ def lookup(state: State, runtime: Runtime[Services]):
             semantic=draft.get("semantic", False))
     except (sqlite3.Error, ValidationError):
         candidates = []
+        event("fallback")
         draft["fallback"] = True
+    event("candidates", count=len(candidates))
     if candidates:
         if (len(candidates) == 1 and candidates[0].similarity is None
                 and all((query.place, query.spec, query.method, query.name))):
+            event("exact")
             draft["match"] = candidates[0]
         else:
             draft["options"] = candidates
@@ -96,6 +107,7 @@ def lookup(state: State, runtime: Runtime[Services]):
 
 
 def resolve(state):
+    event("resolve")
     draft = state["draft"].copy()
     options = draft.pop("options", [])
     if options:
@@ -111,10 +123,13 @@ def resolve(state):
 
 
 def infer(state: State, runtime: Runtime[Services]):
+    event("infer")
     draft = state["draft"].copy()
+    if draft.get("photo_hash") and not draft.get("photo"):
+        raise InputError("重新估算前请补传原照片。")
     args = {"weight": draft.get("weight")}
     if state["action"] == "answer":
-        draft["reply"] = dict(question=question_of(draft).text, selected=state["choice"],
+        draft["reply"] = dict(question=question_of(draft).text, selected=state["choice"] or "",
                               answer_text=state["other"].strip())
         draft["initial_kcal"] = draft["meal"].nutrition.kcal
         draft["asked"] = True
@@ -132,6 +147,7 @@ def infer(state: State, runtime: Runtime[Services]):
             draft.pop("match")
             match = None
         elif match.refs:
+            event("reference", refs=match.refs)
             args["reference"] = "\n".join(match.summary)
     meal = runtime.context.estimate(draft["caption"], draft["photo"], **args)
     if draft.get("asked") and meal.estimate:
@@ -155,11 +171,13 @@ def skip(state):
 
 
 def preview(state):
+    event("preview")
     Draft.model_validate(state["draft"])
     return {"status": "question" if question_of(state["draft"]) else "review"}
 
 
 def write(state: State, runtime: Runtime[Services]):
+    event("write")
     d = Draft.model_validate(state["draft"])
     discovery = None
     try:
@@ -170,11 +188,12 @@ def write(state: State, runtime: Runtime[Services]):
         else:
             saved = runtime.context.save(d.id, d.day, d.slot, d.meal)
     except sqlite3.Error:
+        event("storage")
         raise InputError("日记写入失败，草稿已保留。请稍后重试。") from None
     return {"status": "saved" if saved else "duplicate", "discovery": discovery}
 
 
-def build_graph():
+def build_graph(saver=None):
     graph = StateGraph(State, context_schema=Services)
     graph.add_node("lookup", lookup)
     graph.add_node("clarify", lambda _: {"status": "choose"})
@@ -193,18 +212,45 @@ def build_graph():
     graph.add_edge("skip", "preview")
     for last in ("preview", "write", "discard"):
         graph.add_edge(last, END)
-    return graph.compile()
+    return graph.compile(checkpointer=saver)
 
 
 GRAPH = build_graph()
 
 
-def advance(action, draft, *, estimate=None, save=None, book=None, choice="", other=""):
+def advance(action, draft, *, estimate=None, save=None, book=None, choice="", other="", saver=None):
+    with capture(saver, draft.get("id", ""), action):
+        result = _advance(action, draft, estimate, save, book, choice, other, saver)
+        event("clarify" if result["status"] == "choose" else result["status"])
+        return result
+
+
+def _advance(action, draft, estimate, save, book, choice, other, saver):
+    state = dict(action=action, draft=draft, choice=choice, other=other, status="")
+    context = Services(estimate, save, book)
     with tracing_context(enabled=False):
-        return GRAPH.invoke(dict(action=action, draft=draft, choice=choice, other=other),
-                            context=Services(estimate, save, book))
+        if saver is None:
+            if "revision" in draft:
+                raise InputError("请重新打开个人版恢复草稿。")
+            return GRAPH.invoke(state, context=context)
+        if "revision" in draft:
+            saver.check(draft)
+        elif action not in ("start", "manual"):
+            raise InputError("缺少草稿版本，请刷新后重试。")
+        if (book and book.journal.path != saver.journal.path) or (action == "confirm" and not book):
+            raise InputError("个人库不可用，请稍后重试。")
+        if action == "start" and not draft.get("query"):
+            event("disabled")
+        config = {"configurable": {"thread_id": draft["id"]}}
+        result = build_graph(saver).invoke(state, config=config, context=context, durability="exit")
+        if result["status"] == "discarded":
+            saver.discard(draft["id"], draft["revision"])
+        elif result["status"] in ("review", "question", "choose"):
+            result["draft"] = dict(result["draft"], revision=draft.get("revision", 0) + 1)
+        return result
 
 
-def start(day, slot, *, estimate=None, book=None, **fields):
+def start(day, slot, *, estimate=None, book=None, saver=None, **fields):
     draft = dict(id=uuid4().hex, day=day, slot=slot, **fields)
-    return advance("manual" if "meal" in fields else "start", draft, estimate=estimate, book=book)["draft"]
+    return advance("manual" if "meal" in fields else "start", draft, estimate=estimate,
+                   book=book, saver=saver)["draft"]

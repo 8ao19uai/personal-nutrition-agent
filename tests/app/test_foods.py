@@ -17,6 +17,18 @@ class FoodTests(unittest.TestCase):
                     self.assertIs(found, food)
                     self.assertEqual(note, "")
 
+    def test_peeled_egg_only_for_boiled_edible_weight(self):
+        for name in ("去壳水煮蛋", "去壳水煮鸡蛋", "水煮蛋（去壳）", "水煮鸡蛋(去壳)"):
+            with self.subTest(name=name):
+                found, note = lookup(name, "cooked")
+                self.assertEqual((found["fdc_id"], note), ("173424", ""))
+        for name, state in (("带壳水煮蛋", "cooked"), ("水煮蛋（含壳）", "cooked"),
+                            ("未去壳水煮蛋", "cooked"), ("去壳卤蛋", "cooked"),
+                            ("去壳鸡蛋", "cooked"), ("去壳水煮蛋", "raw"),
+                            ("去壳水煮蛋", "as_is")):
+            with self.subTest(name=name, state=state), self.assertRaises(ValueError):
+                lookup(name, state)
+
     def test_approximation_is_visible(self):
         item = Ingredient(name="西兰花", state="cooked", grams=80)
         meal = from_recipe(Recipe(name="配菜", percent=100, items=[item]))

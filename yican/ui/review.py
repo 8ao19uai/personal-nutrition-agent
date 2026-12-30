@@ -2,12 +2,12 @@
 import streamlit as st
 
 from yican.agent import InputError
-from yican.workflow import advance, question_of
+from yican.workflow import question_of
 from yican.examples import mark_example
 from yican.meals.models import Label
 from .precise import label_form, recipe_form
 from .presentation import details, model_extracted
-from .session import clear_draft
+from .session import advance, clear_draft
 
 
 def _edit_precise(draft):
@@ -23,7 +23,8 @@ def _edit_precise(draft):
         meal, inputs, weights = result
         if draft.get("sample"):
             mark_example(meal)
-        draft.update(meal=meal, inputs=inputs, weights=weights, editing=False)
+        updated = dict(draft, meal=meal, inputs=inputs, weights=weights, editing=False)
+        st.session_state.draft = advance("manual", updated)["draft"]
         st.rerun()
     if st.button("取消修改，返回草稿"):
         draft["editing"] = False
@@ -31,6 +32,11 @@ def _edit_precise(draft):
 
 
 def review(draft, db, *, demo, request_estimate, book=None):
+    if not demo and "revision" in draft:
+        from .resume import ready
+        if not ready(draft, book, request_estimate):
+            return
+        st.caption(f"本机草稿 · {draft['id'][:8]} · 24 小时内可继续")
     if draft.get("recall_notice"):
         st.warning(draft["recall_notice"])
     if draft.get("options"):

@@ -3,20 +3,33 @@ import re
 
 from langchain.tools import tool
 
+from yican.trace import event
 from yican.meals.calculations import from_label, from_recipe
 from yican.meals.models import Label, Recipe
+
+
+def _calculate(function, data):
+    # 只有通过 LangChain 的参数校验才会进入函数体。
+    event("calculate")
+    try:
+        output = function(data).model_dump_json()
+    except Exception:
+        event("calculation_error")
+        raise
+    event("calculated")
+    return output
 
 
 @tool(return_direct=True)
 def label_calc(label: Label) -> str:
     """仅当用户明确给出完整同款营养标签与同单位摄入量时换算，禁止猜测标签值。"""
-    return from_label(label).model_dump_json()
+    return _calculate(from_label, label)
 
 
 @tool(return_direct=True)
 def recipe_calc(recipe: Recipe) -> str:
     """按用户提供的完整配方和各项可食克重查表计算。状态 raw 生、cooked 熟、as_is 成品或油。禁止视觉猜重后调用。"""
-    return from_recipe(recipe).model_dump_json()
+    return _calculate(from_recipe, recipe)
 
 
 def available_tools(text):

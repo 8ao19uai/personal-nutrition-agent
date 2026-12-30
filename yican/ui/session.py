@@ -1,5 +1,5 @@
 """只操作当前 Streamlit 会话的临时状态，不持有数据库连接。"""
-from yican.workflow import start
+from yican import workflow
 
 import streamlit as st
 
@@ -18,5 +18,11 @@ def clear_draft(message):
 
 def preview(day, slot, **context):
     """新建草稿才分配编号，之后追问或编辑沿用同一编号。"""
-    st.session_state.draft = start(day, slot, **context)
+    st.session_state.draft = workflow.start(day, slot, saver=st.session_state.get("task_saver"), **context)
     st.rerun()
+
+
+def advance(action, draft, **kwargs):
+    # 本机数据库暂不可用时新建的会话草稿，不会半途切换到持久模式。
+    saver = st.session_state.get("task_saver") if "revision" in draft else None
+    return workflow.advance(action, draft, saver=saver, **kwargs)
